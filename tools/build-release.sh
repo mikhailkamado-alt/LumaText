@@ -11,7 +11,7 @@ sdkjar="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p "$work/classes" "$work/dex"
 sed 's/<manifest /<manifest package="ru.lumatext.app" /;s/${applicationId}/ru.lumatext.app/g' "$base/AndroidManifest.xml" > $work/AndroidManifest.xml
 aapt2 compile --dir "$base/res" -o $work/res.zip
-aapt2 link -I "$sdkjar" --manifest $work/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 5 --version-name 1.2.2 --java $work/gen -o $work/base.apk $work/res.zip
+aapt2 link -I "$sdkjar" --manifest $work/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 6 --version-name 1.2.3 --java $work/gen -o $work/base.apk $work/res.zip
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$sdkjar:$ANDROID_HOME/build-tools/35.0.0/core-lambda-stubs.jar" -g:lines,source -d $work/classes $(find "$base/java" "$work/gen" -name '*.java')
 (cd $work/classes; zip -q -r ../app.jar .)
 java -cp "$R8_JAR" com.android.tools.r8.R8 --release --min-api 26 --lib "$sdkjar" --pg-conf app/rules.pro --pg-map-output $work/mapping.txt --output $work/dex $work/app.jar

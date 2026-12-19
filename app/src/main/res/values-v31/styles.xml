@@ -12,7 +12,7 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSplashScreenBackground">#000000</item>
-    <item name="android:windowSplashScreenAnimatedIcon">@drawable/mark_photo</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/mark_scaled</item>
     </style>
     <color name="black">#030405</color>
 </resources>
