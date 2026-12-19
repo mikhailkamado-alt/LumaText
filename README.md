@@ -2,13 +2,16 @@
 <p align="center">Lightweight plain-text editor · Luma Glass · Android</p>
 <p align="center"><a href="https://github.com/mikhailkamado-alt/LumaText/releases/tag/v1.2.3">Download APK · v1.2.3</a> · <a href="https://github.com/mikhailkamado-alt/LumaText/releases">All releases</a></p>
 
+<p align="center"><a href="docs/images/LumaText.jpg"><img src="docs/images/LumaText.jpg" width="420" alt="LumaText — file picker and recent documents"></a></p>
+
 ## Features
 
 - Open and edit text files
 - Copy entire documents
 - Save text files
 
-## Screenshots · v1.1
+<details>
+<summary>Archived screenshots · v1.1</summary>
 
 Archived screenshots in Russian. The current interface may differ.
 
@@ -16,6 +19,8 @@ Archived screenshots in Russian. The current interface may differ.
   <a href="docs/images/screens/text11-editor.webp"><img src="docs/images/screens/text11-editor.webp" width="240" alt="LumaText editor"></a>
   <a href="docs/images/screens/text11-search.webp"><img src="docs/images/screens/text11-search.webp" width="240" alt="LumaText search"></a>
 </p>
+
+</details>
 
 ## Design
 
