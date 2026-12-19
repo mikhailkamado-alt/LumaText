@@ -54,7 +54,8 @@ final class Paper extends EditText {
     setFreezesText(false);
     setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO);
     setLineSpacing(0, 1.22f);
-    setVerticalScrollBarEnabled(true);
+    setVerticalScrollBarEnabled(false);
+    setOverScrollMode(OVER_SCROLL_NEVER);
     setScrollBarStyle(SCROLLBARS_INSIDE_OVERLAY);
     setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
     setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
@@ -63,11 +64,14 @@ final class Paper extends EditText {
           (src, start, end, dest, lo, hi) -> {
             if (changing) return null;
             if (!host.editing || host.all || host.busy) return dest.subSequence(lo, hi);
-            if (dest.length() - (hi - lo) + (end - start) > Book.MAX_EDIT) {
+            if (dest.length() - (hi - lo) + (end - start) > Book.MAX_EDIT
+                || total - (hi - lo) + (end - start) > Book.LIMIT + Book.MAX_EDIT) {
               host.toast(
                   "Фрагмент слишком длинный. Откройте текст через «Из буфера» на главном экране.");
               return dest.subSequence(lo, hi);
             }
+            for (int i = start; i < end; i++)
+              if (src.charAt(i) == '\r') return Book.normal(src.subSequence(start, end).toString());
             return null;
           }
         });
@@ -84,11 +88,11 @@ final class Paper extends EditText {
             if (changing) return;
             String after = s.subSequence(at, at + added).toString();
             if (before == null || after.equals(before)) return;
-            Change step = new Change(at, before, after);
-            undo.addLast(step);
-            redo.clear();
-            cost += step.size();
-            while (undo.size() > 200 || cost > 450000) cost -= undo.removeFirst().size();
+            int a = Book.offset(original, at), z = Book.offset(original, at + removed);
+            String exact = after.replace("\n", host.book.eol);
+            record(new Change(base + at, original.substring(a, z), exact));
+            original.replace(a, z, exact);
+            total += added - removed;
             host.changed();
           }
 
@@ -103,8 +107,8 @@ final class Paper extends EditText {
     setTypeface(host.prefs.getBoolean("mono", false) ? Typeface.MONOSPACE : Typeface.DEFAULT);
     setTextSize(host.prefs.getInt("size", 17));
     ink.setTextSize(getTextSize() * .7f);
-    setHorizontallyScrolling(!host.prefs.getBoolean("wrap", true));
-    setHorizontalScrollBarEnabled(!host.prefs.getBoolean("wrap", true));
+    setHorizontallyScrolling(!forceWrap && !host.prefs.getBoolean("wrap", true));
+    setHorizontalScrollBarEnabled(!forceWrap && !host.prefs.getBoolean("wrap", true));
     margins();
   }
 
@@ -140,18 +144,123 @@ final class Paper extends EditText {
     changing = false;
   }
 
-  void load(String text, int line, int position) {
-    changing = true;
+  int base, total;
+  private StringBuilder original = new StringBuilder();
+  private boolean forceWrap;
+  private int restoring;
+
+  Book.Snapshot snapshot() {
+    return new Book.Snapshot(base, total, length(), original.toString());
+  }
+
+  private void record(Change change) {
+    undo.addLast(change);
+    redo.clear();
+    cost += change.size();
+    while (undo.size() > 200 || cost > 1000000) cost -= undo.removeFirst().size();
+  }
+
+  void clearHistory() {
     undo.clear();
     redo.clear();
     cost = 0;
-    firstLine = line;
-    margins();
-    setText(text, BufferType.EDITABLE);
-    setSelection(host.clamp(position, 0, length()));
-    scrollTo(0, 0);
+  }
+
+  // Keep the UTF-16 offset and exact EOLs with the change, independent of the current view.
+  void insertLarge(int a, int z, String text) {
+    String old = original.substring(Book.offset(original, a), Book.offset(original, z));
+    Change delta = new Change(base + a, old, text.replace("\n", host.book.eol));
+    external(delta, true, () -> record(delta));
+  }
+
+  void external(Change c, boolean forward, Runnable done) {
+    String before = forward ? c.pre : c.post, after = forward ? c.post : c.pre;
+    int end = c.at + Book.normal(before).length(), target = c.at + Book.normal(after).length();
+    host.job(
+        "Правка",
+        () -> {
+          Book b = host.book;
+          if (!b.range(c.at, end).equals(before))
+            throw new java.io.IOException("Положение правки изменилось.");
+          b.splice(c.at, end, after);
+          return b.window(target);
+        },
+        w -> {
+          done.run();
+          host.changed();
+          host.showWindow(w, target, 0, false);
+        });
+  }
+
+  void step(boolean forward) {
+    if (!host.editing || host.all || host.busy) return;
+    ArrayDeque<Change> from = forward ? redo : undo;
+    if (from.isEmpty()) {
+      host.toast(forward ? "Нечего повторить" : "Пока нет правок");
+      return;
+    }
+    Change c = from.peekLast();
+    String before = Book.normal(forward ? c.pre : c.post), afterRaw = forward ? c.post : c.pre;
+    String after = Book.normal(afterRaw);
+    int at = c.at - base, end = at + before.length();
+    Runnable done =
+        () -> {
+          from.removeLast();
+          if (forward) {
+            undo.addLast(c);
+            cost += c.size();
+          } else {
+            redo.addLast(c);
+            cost -= c.size();
+          }
+        };
+    if (at < 0 || end > length() || length() - before.length() + after.length() > Book.MAX_EDIT) {
+      external(c, forward, done);
+      return;
+    }
+    if (!getText().subSequence(at, end).toString().equals(before)) {
+      host.toast("Положение правки изменилось");
+      return;
+    }
+    changing = true;
+    BaseInputConnection.removeComposingSpans(getText());
+    original.replace(Book.offset(original, at), Book.offset(original, end), afterRaw);
+    total += after.length() - before.length();
+    getText().replace(at, end, after);
+    setSelection(at + after.length());
     changing = false;
-    scrollAt(position);
+    done.run();
+    host.changed();
+    bringPointIntoView(at + after.length());
+  }
+
+  void load(Book.Window w, int anchor, int dy, boolean preserve) {
+    int a = base + getSelectionStart(),
+        z = base + getSelectionEnd(),
+        x = preserve ? getScrollX() : 0;
+    changing = true;
+    base = w.base;
+    total = w.total;
+    firstLine = w.line;
+    original = new StringBuilder(w.raw);
+    forceWrap = w.partial;
+    setHorizontallyScrolling(!forceWrap && !host.prefs.getBoolean("wrap", true));
+    setHorizontalScrollBarEnabled(!forceWrap && !host.prefs.getBoolean("wrap", true));
+    margins();
+    setHint(host.editing ? "Начните писать…" : "Файл пуст");
+    BaseInputConnection.removeComposingSpans(getText());
+    setText(w.text, BufferType.EDITABLE);
+    int local = host.clamp(anchor - base, 0, length());
+    if (preserve && Math.min(a, z) >= base && Math.max(a, z) <= base + length())
+      setSelection(a - base, z - base);
+    else setSelection(local);
+    changing = false;
+    position(local, dy, x);
+    if (host.editing && hasFocus()) {
+      InputMethodManager im =
+          (InputMethodManager) host.getSystemService(MainActivity.INPUT_METHOD_SERVICE);
+      if (im != null) im.restartInput(this);
+    }
   }
 
   int top() {
@@ -159,57 +268,87 @@ final class Paper extends EditText {
     return l == null ? 0 : l.getLineStart(l.getLineForVertical(Math.max(0, getScrollY())));
   }
 
-  void scrollAt(int pos) {
-    post(
-        () -> {
-          Layout l = getLayout();
-          if (l == null) return;
-          int k = host.clamp(pos, 0, length());
-          int y = l.getLineTop(l.getLineForOffset(k)),
-              end =
-                  Math.max(
-                      0,
-                      l.getHeight() - getHeight() + getTotalPaddingTop() + getTotalPaddingBottom());
-          scrollTo(0, Math.min(y, end));
-          if (k != 0) bringPointIntoView(k);
-        });
+  int absoluteTop() {
+    return base + top();
+  }
+
+  int visibleEnd() {
+    Layout l = getLayout();
+    return l == null ? 0 : l.getLineEnd(l.getLineForVertical(getScrollY() + innerHeight()));
+  }
+
+  int innerHeight() {
+    return Math.max(1, getHeight() - getTotalPaddingTop() - getTotalPaddingBottom());
+  }
+
+  int maxY() {
+    Layout l = getLayout();
+    return l == null ? 0 : Math.max(0, l.getHeight() - innerHeight());
+  }
+
+  int deltaY() {
+    Layout l = getLayout();
+    return l == null
+        ? 0
+        : getScrollY() - l.getLineTop(l.getLineForVertical(Math.max(0, getScrollY())));
+  }
+
+  int wrapStart(int absolute) {
+    Layout l = getLayout();
+    int index = absolute - base;
+    if (l == null || index < 0 || index >= length()) return -1;
+    return base + l.getLineStart(l.getLineForOffset(index));
+  }
+
+  boolean restoring() {
+    return restoring != 0;
+  }
+
+  private int serial;
+
+  void position(int local, int dy, int x) {
+    final int ticket = restoring = ++serial;
+    getViewTreeObserver()
+        .addOnPreDrawListener(
+            new ViewTreeObserver.OnPreDrawListener() {
+              public boolean onPreDraw() {
+                getViewTreeObserver().removeOnPreDrawListener(this);
+                if (ticket != restoring || host.paper != Paper.this) return true;
+                Layout l = getLayout();
+                if (l != null) {
+                  int line = l.getLineForOffset(host.clamp(local, 0, length()));
+                  int y = host.clamp(l.getLineTop(line) + dy, 0, maxY());
+                  scrollTo(x, y);
+                }
+                restoring = 0;
+                host.pane.ready();
+                return true;
+              }
+            });
+    invalidate();
+  }
+
+  @Override
+  public boolean bringPointIntoView(int offset) {
+    if (changing
+        || restoring != 0
+        || host != null && (!host.editing || host.pane != null && host.pane.scrolling()))
+      return false;
+    return super.bringPointIntoView(offset);
+  }
+
+  @Override
+  protected void onScrollChanged(int x, int y, int oldX, int oldY) {
+    super.onScrollChanged(x, y, oldX, oldY);
+    if (!changing && restoring == 0 && host != null && host.paper == this && host.pane != null)
+      host.pane.moved();
   }
 
   void highlight(int a, int z) {
     getText().removeSpan(mark);
-    if (z > a && a >= 0 && a < length())
-      getText().setSpan(mark, a, Math.min(z, length()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-  }
-
-  void step(boolean forward) {
-    if (!host.editing || host.all || host.busy) return;
-    ArrayDeque<Change> from = forward ? redo : undo;
-    if (from.isEmpty()) {
-      host.toast(forward ? "Нечего повторить" : "На этой странице пока нет правок");
-      return;
-    }
-    Change c = from.removeLast();
-    String before = forward ? c.pre : c.post, after = forward ? c.post : c.pre;
-    if (c.at + before.length() > length()
-        || !getText().subSequence(c.at, c.at + before.length()).toString().equals(before)) {
-      undo.clear();
-      redo.clear();
-      cost = 0;
-      return;
-    }
-    changing = true;
-    BaseInputConnection.removeComposingSpans(getText());
-    getText().replace(c.at, c.at + before.length(), after);
-    setSelection(c.at + after.length());
-    changing = false;
-    if (forward) {
-      undo.addLast(c);
-      cost += c.size();
-    } else {
-      redo.addLast(c);
-      cost -= c.size();
-    }
-    host.changed();
+    if (z > a && z > 0 && a < length())
+      getText()
+          .setSpan(mark, Math.max(0, a), Math.min(z, length()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
 
   @Override
@@ -224,10 +363,7 @@ final class Paper extends EditText {
       host.selectWhole();
       return true;
     }
-    if (id == android.R.id.copy
-        && (host.all
-            || Math.min(getSelectionStart(), getSelectionEnd()) == 0
-                && Math.max(getSelectionStart(), getSelectionEnd()) == length())) {
+    if (id == android.R.id.copy && host.all) {
       host.copyWhole();
       return true;
     }
@@ -236,7 +372,7 @@ final class Paper extends EditText {
       return true;
     }
     if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
-      if (host.editing) host.pasteIntoPage();
+      if (host.editing) host.pasteText();
       return true;
     }
     if (id == android.R.id.cut && (!host.editing || host.all)) return true;

@@ -27,14 +27,14 @@ public final class MainActivity extends Glass {
   String title;
   Uri uri;
   boolean editing, all, busy;
-  boolean dirty, pageChanged, searching, canCancel, utfSave, failedDraft;
-  int page, previousPage, hit = -1, copyAt, chunk;
+  boolean dirty, pendingEdits, searching, canCancel, utfSave, failedDraft;
+  int previousPosition, hit = -1, copyAt, chunk;
   String previousText = "", lastQuery = "";
   boolean matchCase;
   FrameLayout root, content, cover;
-  LinearLayout editView, strip, pager, find, partsRow;
-  TextView name, sub, progress, status, partLabel, matchStatus;
-  SeekBar seek;
+  LinearLayout editView, strip, find, partsRow;
+  TextView name, sub, progress, partLabel, matchStatus;
+  ScrollPane pane;
   EditText query;
   Paper paper;
   volatile boolean cancelled;
@@ -217,9 +217,14 @@ public final class MainActivity extends Glass {
     void accept(T result);
   }
 
+  Book.Snapshot pendingText() {
+    return pendingEdits && paper != null ? paper.snapshot() : null;
+  }
+
   <T> void job(String label, Callable<T> work, Done<T> done) {
     if (busy || isDestroyed()) return;
     busy = true;
+    if (pane != null) pane.cancel();
     cancelled = false;
     canCancel = label.equals("Открытие");
     ui.removeCallbacks(autoDraft);
@@ -232,12 +237,11 @@ public final class MainActivity extends Glass {
         };
     ui.postDelayed(spinner, 190);
     Book owner = book;
-    int p = page;
-    String text = pageChanged && paper != null ? paper.getText().toString() : null;
+    Book.Snapshot text = pendingText();
     worker.execute(
         () -> {
           try {
-            if (text != null && owner != null) owner.edit(p, text);
+            if (text != null && owner != null) text.apply(owner);
             T value = work.call();
             ui.post(
                 () -> {
@@ -245,7 +249,7 @@ public final class MainActivity extends Glass {
                   ui.removeCallbacks(spinner);
                   cover.setVisibility(View.GONE);
                   busy = false;
-                  pageChanged = false;
+                  pendingEdits = false;
                   done.accept(value);
                   afterWork();
                 });
@@ -313,12 +317,12 @@ public final class MainActivity extends Glass {
   void quickDraft() {
     if (!dirty || book == null || busy || isDestroyed()) return;
     Book owner = book;
-    Vault.Doc state = new Vault.Doc(book, title, uri, page, paper.top());
-    String text = pageChanged ? paper.getText().toString() : null;
+    Vault.Doc state = new Vault.Doc(book, title, uri, 0, paper.absoluteTop());
+    Book.Snapshot text = pendingText();
     worker.execute(
         () -> {
           try {
-            if (text != null) owner.edit(state.page, text);
+            if (text != null) text.apply(owner);
             vault.checkpoint(state);
           } catch (Exception e) {
             ui.post(
@@ -512,7 +516,7 @@ public final class MainActivity extends Glass {
       JSONObject o = recent.optJSONObject(i);
       if (!uri.toString().equals(o.optString("uri"))) continue;
       try {
-        o.put("page", page).put("pos", paper.top());
+        o.put("page", 0).put("pos", paper.absoluteTop());
         saveRecent();
       } catch (JSONException ignored) {
       }
@@ -531,7 +535,8 @@ public final class MainActivity extends Glass {
               .put("title", title)
               .put("bytes", book.bytes)
               .put("enc", book.enc)
-              .put("page", page));
+              .put("page", 0)
+              .put("pos", paper == null ? 0 : paper.absoluteTop()));
     } catch (JSONException ignored) {
       return;
     }
@@ -603,14 +608,14 @@ public final class MainActivity extends Glass {
     title = o.title;
     dirty = modified;
     editing = edit;
-    pageChanged = false;
+    pendingEdits = false;
     all = false;
     searching = false;
     failedDraft = false;
     hit = -1;
     previous = null;
     lastQuery = "";
-    page = clamp(o.page, 0, book.size() - 1);
+    int position = book.start(clamp(o.page, 0, book.size() - 1)) + o.pos;
     editor();
     remember();
     job(
@@ -618,11 +623,11 @@ public final class MainActivity extends Glass {
         () -> {
           if (!modified) vault.draft.delete();
           vault.tidy(book);
-          return book.page(page);
+          return book.window(position);
         },
         s -> {
-          load(s, o.pos);
-          if (edit && o.uri == null && s.isEmpty()) keyboard(paper, true);
+          showWindow(s, s.target, 0, false);
+          if (edit && o.uri == null && s.total == 0) keyboard(paper, true);
         });
   }
 
@@ -660,11 +665,13 @@ public final class MainActivity extends Glass {
         });
     book = null;
     previous = null;
+    if (pane != null) pane.cancel();
+    pane = null;
     paper = null;
     editView = null;
     uri = null;
     dirty = false;
-    pageChanged = false;
+    pendingEdits = false;
     editing = false;
     all = false;
     searching = false;
@@ -717,7 +724,7 @@ public final class MainActivity extends Glass {
           uri = target;
           title = saved;
           dirty = false;
-          pageChanged = false;
+          pendingEdits = false;
           Book keep = book;
           worker.execute(
               () -> {
@@ -765,7 +772,8 @@ public final class MainActivity extends Glass {
     add(find, circle("replace", "Параметры поиска и замена", false, this::replaceDialog), 39, 44);
     add(find, circle("close", "Закрыть поиск", false, () -> findBar(false)), 39, 44);
     line(editView);
-    paper = add(editView, new Paper(this), W, 0, 1);
+    paper = new Paper(this);
+    pane = add(editView, new ScrollPane(this, paper), W, 0, 1);
     paper.style();
     paper.mode();
     paper.setHint("");
@@ -780,26 +788,6 @@ public final class MainActivity extends Glass {
         circle("close", "Завершить копирование", false, () -> partsRow.setVisibility(View.GONE)),
         42,
         44);
-    pager = add(editView, row(), W, 43);
-    pad(pager, 8, 0);
-    add(pager, circle("prev", "Предыдущая страница", false, () -> toPage(page - 1, 0)), 44, 42);
-    seek = add(pager, new SeekBar(this), 0, 40, 1);
-    status = add(pager, one("", 13, SILVER, false), H, 42);
-    pad(status, 6, 0);
-    touch(status, null, 10, false, this::goTo);
-    add(pager, circle("next", "Следующая страница", false, () -> toPage(page + 1, 0)), 44, 42);
-    seek.setOnSeekBarChangeListener(
-        new SeekBar.OnSeekBarChangeListener() {
-          public void onStartTrackingTouch(SeekBar s) {}
-
-          public void onProgressChanged(SeekBar s, int v, boolean user) {
-            if (user) status.setText((v + 1) + " / " + book.size());
-          }
-
-          public void onStopTrackingTouch(SeekBar s) {
-            toPage(s.getProgress(), 0);
-          }
-        });
     strip = add(editView, row(), W, 78);
     strip.setPadding(dp(13), dp(10), dp(13), dp(14));
     strip.setBackground(solid(0xff0a0a0c, 24, 0x18ffffff));
@@ -813,10 +801,8 @@ public final class MainActivity extends Glass {
     if (all) {
       add(strip, circle("close", "Снять выделение", true, this::cancelAll), 48, 48);
       gap(strip, 10);
-      add(strip, action("copy", "Скопировать весь текст", true, this::copyWhole), 0, 50, 1);
+      add(strip, action("copy", "Скопировать всё", true, this::copyWhole), 0, 50, 1);
     } else if (!editing) {
-      add(strip, circle("select", "Выделить всё", true, this::selectWhole), 48, 48);
-      gap(strip, 9);
       add(strip, action("copy", "Скопировать всё", true, this::copyWhole), 0, 50, 1);
       gap(strip, 9);
       add(strip, circle("edit", "Редактировать", true, () -> setEdit(true)), 48, 48);
@@ -838,7 +824,9 @@ public final class MainActivity extends Glass {
     paper.mode();
     bar();
     refresh();
-    if (value && paper.getSelectionStart() < paper.top()) paper.setSelection(paper.top());
+    if (value
+        && (paper.getSelectionStart() < paper.top()
+            || paper.getSelectionStart() > paper.visibleEnd())) paper.setSelection(paper.top());
     keyboard(paper, value);
   }
 
@@ -851,18 +839,15 @@ public final class MainActivity extends Glass {
                 + "   ·   "
                 + book.enc
                 + (dirty ? "   ·   Изменён" : "   ·   " + bytes(book.bytes)));
-    pager.setVisibility(book.size() > 1 ? View.VISIBLE : View.GONE);
-    seek.setMax(Math.max(0, book.size() - 1));
-    seek.setProgress(page);
-    status.setText((page + 1) + " / " + book.size());
   }
 
   void changed() {
+    pane.cancel();
     if (!dirty) {
       dirty = true;
       refresh();
     }
-    pageChanged = true;
+    pendingEdits = true;
     hit = -1;
     matchStatus.setText("");
     paper.highlight(0, 0);
@@ -871,35 +856,21 @@ public final class MainActivity extends Glass {
     ui.postDelayed(autoDraft, 1400);
   }
 
-  void load(String text, int position) {
-    paper.setHint(editing ? "Начните писать…" : "Файл пуст");
-    paper.load(text, book.first(page), position);
+  void showWindow(Book.Window window, int anchor, int dy, boolean preserve) {
+    pendingEdits = false;
+    paper.load(window, anchor, dy, preserve);
     if (all) paper.highlight(0, paper.length());
-    pageChanged = false;
-    refresh();
+    else if (hit >= 0) paper.highlight(hit - window.base, hit + lastQuery.length() - window.base);
+    if (!preserve) refresh();
   }
 
-  void toPage(int i, int pos) {
-    if (i < 0 || i >= book.size() || busy) return;
-    if (page == i) {
-      paper.setSelection(clamp(pos, 0, paper.length()));
-      paper.scrollAt(pos);
-      refresh();
-      return;
-    }
-    job(
-        "Загрузка",
-        () -> book.page(i),
-        s -> {
-          page = i;
-          load(s, pos);
-          appear(paper);
-        });
+  void navigate(int pos) {
+    job("Переход", () -> book.window(pos), w -> showWindow(w, w.target, 0, false));
   }
 
   void selectWhole() {
     if (busy || book == null) return;
-    if (book.size() == 1 && paper.length() == 0) {
+    if (paper.total == 0) {
       toast("Файл пуст");
       return;
     }
@@ -957,7 +928,7 @@ public final class MainActivity extends Glass {
       toast("Введите текст для поиска");
       return;
     }
-    int here = book.start(page) + paper.top(),
+    int here = paper.absoluteTop(),
         from = hit < 0 || !q.equals(lastQuery) ? here : hit + (back ? 0 : q.length());
     keyboard(root, false);
     job(
@@ -973,22 +944,7 @@ public final class MainActivity extends Glass {
             return;
           }
           matchStatus.setText(result.index + "/" + result.count);
-          int i = book.pageOf(hit), local = hit - book.start(i);
-          Runnable focus =
-              () -> {
-                paper.highlight(local, local + q.length());
-                paper.scrollAt(local);
-              };
-          if (i == page) focus.run();
-          else
-            job(
-                "Загрузка",
-                () -> book.page(i),
-                s -> {
-                  page = i;
-                  load(s, local);
-                  focus.run();
-                });
+          navigate(hit);
         });
   }
 
@@ -1032,7 +988,7 @@ public final class MainActivity extends Glass {
     query.setText(q);
     previousText = v;
     int which = q.equals(lastQuery) ? hit : -1;
-    int from = book.start(page) + paper.top();
+    int from = paper.absoluteTop();
     job(
         "Поиск",
         () -> book.search(q, matchCase, which >= 0 ? which : from, false),
@@ -1044,34 +1000,29 @@ public final class MainActivity extends Glass {
           Runnable replace =
               () -> {
                 Book old = book;
-                int oldPage = page;
+                int oldPosition = paper.absoluteTop();
                 job(
                     "Замена",
                     () -> old.replace(q, v, matchCase, every ? -1 : old.originalOffset(found.at)),
                     newBook -> {
                       if (previous != null) worker.execute(previous::delete);
                       previous = old;
-                      previousPage = oldPage;
+                      previousPosition = oldPosition;
                       book = newBook;
                       dirty = true;
                       int position =
                           every
                               ? Math.min(from, book.length)
                               : Math.min(found.at + v.length(), book.length);
-                      page = book.pageOf(position);
+                      paper.clearHistory();
+                      partsRow.setVisibility(View.GONE);
                       hit = -1;
                       matchStatus.setText("");
                       editing = true;
                       paper.mode();
                       bar();
-                      int local = position - book.start(page);
-                      job(
-                          "Загрузка",
-                          () -> book.page(page),
-                          t -> {
-                            load(t, local);
-                            toast("Заменено: " + (every ? found.count : 1));
-                          });
+                      navigate(position);
+                      toast("Заменено " + (every ? found.count : 1));
                     });
               };
           if (!every) {
@@ -1107,7 +1058,7 @@ public final class MainActivity extends Glass {
     else toast("В буфере обмена нет текста");
   }
 
-  void pasteIntoPage() {
+  void pasteText() {
     ClipData.Item item = clipItem();
     if (item == null) return;
     if (item.getText() == null) {
@@ -1118,7 +1069,7 @@ public final class MainActivity extends Glass {
     int right = Math.max(left, Math.max(paper.getSelectionStart(), paper.getSelectionEnd()));
     String value = Book.normal(item.getText().toString());
     if (paper.length() - right + left + value.length() > Book.MAX_EDIT) {
-      toast("Текст не поместится на странице. Откройте его через «Из буфера».");
+      paper.insertLarge(left, right, value);
       return;
     }
     paper.getText().replace(left, right, value);
@@ -1128,58 +1079,71 @@ public final class MainActivity extends Glass {
   private final ExecutorService clips = Executors.newSingleThreadExecutor();
 
   // Clipboard services on some devices may block. Do not hold the main thread.
-  boolean plain(String value) {
-    Future<Boolean> result = clips.submit(() -> writeClip(value));
+  boolean plain(String value, Book full) throws IOException {
+    Future<CharSequence> result =
+        clips.submit(
+            () -> {
+              clipboard.setPrimaryClip(ClipData.newPlainText("LumaText", value));
+              ClipData check = clipboard.getPrimaryClip();
+              return check == null || check.getItemCount() != 1
+                  ? null
+                  : check.getItemAt(0).getText();
+            });
+    CharSequence returned;
     try {
-      return result.get(6, TimeUnit.SECONDS);
+      returned = result.get(6, TimeUnit.SECONDS);
     } catch (Exception e) {
       result.cancel(true);
       return false;
     }
-  }
-
-  boolean writeClip(String value) {
-    try {
-      clipboard.setPrimaryClip(ClipData.newPlainText("LumaText", value));
-      ClipData check = clipboard.getPrimaryClip();
-      return check != null
-          && check.getItemCount() > 0
-          && TextUtils.equals(value, check.getItemAt(0).getText());
-    } catch (RuntimeException e) {
-      return false;
-    }
+    // Only the document worker can read the index, even after a clipboard timeout.
+    return TextUtils.equals(value, returned) && (full == null || full.matches(returned));
   }
 
   void copyWhole() {
     if (busy || book == null) return;
+    partsRow.setVisibility(View.GONE);
     job(
         "Копирование",
         () -> {
           if (book.chars == 0) return 0;
-          if (book.chars > Book.CLIP) return 1;
-          return plain(book.clip(0, Book.CLIP)) ? 3 : 2;
+          String value = book.whole();
+          if (value == null) return -1;
+          return plain(value, book) ? value.codePointCount(0, value.length()) : -2;
         },
         result -> {
           if (result == 0) {
             toast("Файл пуст");
             return;
           }
-          if (result < 3) {
-            largeCopy(result == 2);
+          if (result < 0) {
+            largeCopy(result == -2);
             return;
           }
-          if (Build.VERSION.SDK_INT < 33) toast("Весь текст скопирован");
           cancelAll();
+          TextView caption = sub;
+          String message = "Скопировано всё · " + number(result) + " зн.";
+          caption.setText(message);
+          caption.announceForAccessibility(message);
+          ui.postDelayed(
+              () -> {
+                if (book != null && caption == sub && message.contentEquals(caption.getText()))
+                  refresh();
+              },
+              2800);
         });
   }
 
   void largeCopy(boolean failed) {
-    Sheet s = new Sheet(failed ? "Буфер не принял текст" : "Большой текст");
+    Sheet s =
+        new Sheet(
+            failed ? "Не удалось подтвердить копирование" : "Текст слишком большой для буфера");
     s.note(
-        "В документе "
-            + number(book.chars)
-            + " знаков. Для обычной вставки копируйте текст частями. Весь документ можно передать"
-            + " как файл.");
+        (failed
+                ? "Android не вернул полный текст при проверке."
+                : "Весь документ не поместится в буфер как обычный текст.")
+            + " Можно отправить весь файл или вставлять текст частями.");
+    s.item("share", "Поделиться файлом", "Весь документ с правками в UTF-8", () -> share(false));
     s.item(
         "copy",
         "Копировать по частям",
@@ -1195,7 +1159,6 @@ public final class MainActivity extends Glass {
         "Весь файл в буфер",
         "Вставка доступна в приложениях, которые принимают файлы",
         () -> share(true));
-    s.option("share", "Поделиться файлом", () -> share(false));
     s.show();
   }
 
@@ -1209,7 +1172,7 @@ public final class MainActivity extends Glass {
         "Копирование",
         () -> {
           String value = book.clip(start, chunk);
-          return !value.isEmpty() && plain(value) ? value.length() : 0;
+          return !value.isEmpty() && plain(value, null) ? value.length() : 0;
         },
         copied -> {
           if (copied == 0) {
@@ -1271,16 +1234,9 @@ public final class MainActivity extends Glass {
 
   void menu() {
     Sheet s = new Sheet("Документ");
-    s.option("select", "Выделить всё", this::selectWhole);
-    s.option("copy", "Скопировать весь текст", this::copyWhole);
-    s.option(
-        editing ? "check" : "edit",
-        editing ? "Режим чтения" : "Редактировать",
-        () -> setEdit(!editing));
-    s.option("find", "Найти и заменить", () -> findBar(true));
     if (previous != null) s.option("undo", "Отменить замену", this::undoReplace);
     s.option("lines", "Перейти к строке", this::goTo);
-    if (dirty) s.option("save", "Сохранить", () -> save(false));
+    if (dirty && !editing) s.option("save", "Сохранить", () -> save(false));
     s.option("save", "Сохранить как…", () -> save(true));
     s.option("share", "Поделиться файлом", () -> share(false));
     s.option("info", "Сведения и кодировка", this::details);
@@ -1298,16 +1254,17 @@ public final class MainActivity extends Glass {
           Book discarded = book;
           book = previous;
           previous = null;
-          page = previousPage;
-          pageChanged = false;
+          paper.clearHistory();
+          partsRow.setVisibility(View.GONE);
+          pendingEdits = false;
           dirty = true;
           cancelAll();
           hit = -1;
           job(
               "Отмена",
-              () -> book.page(page),
+              () -> book.window(previousPosition),
               t -> {
-                load(t, 0);
+                showWindow(t, t.target, 0, false);
                 quickDraft();
                 worker.execute(discarded::delete);
               });
@@ -1333,11 +1290,8 @@ public final class MainActivity extends Glass {
                   keyboard(root, false);
                   job(
                       "Переход",
-                      () -> book.lineOffset(line),
-                      offset -> {
-                        int target = book.pageOf(offset);
-                        toPage(target, offset - book.start(target));
-                      });
+                      () -> book.window(book.lineOffset(line)),
+                      w -> showWindow(w, w.target, 0, false));
                 } catch (NumberFormatException e) {
                   field.setError("Введите число от 1 до " + number(total));
                 }
@@ -1369,8 +1323,6 @@ public final class MainActivity extends Glass {
                   + number(book.lines)
                   + "\nЗнаков UTF-16  "
                   + number(book.chars)
-                  + "\nСтраниц  "
-                  + number(book.size())
                   + "\nКодировка  "
                   + book.enc
                   + (book.bom ? " с BOM" : "")
@@ -1385,7 +1337,10 @@ public final class MainActivity extends Glass {
   void encoding() {
     Sheet s = new Sheet("Кодировка");
     for (String enc : Book.ENCODINGS)
-      s.option(enc.equals(book.enc) ? "check" : "type", enc, () -> openFile(uri, page, 0, enc));
+      s.option(
+          enc.equals(book.enc) ? "check" : "type",
+          enc,
+          () -> openFile(uri, 0, paper.absoluteTop(), enc));
     s.show();
   }
 
@@ -1432,17 +1387,17 @@ public final class MainActivity extends Glass {
     line(s.list);
     s.item(
         "info",
-        "LumaText 1.0",
+        "LumaText 1.1",
         "О приложении и хранении данных",
         () ->
             notice(
-                "LumaText 1.0",
+                "LumaText 1.1",
                 "Редактор работает без доступа к интернету. Открывайте текстовые документы до 100"
-                    + " МБ. Длинные файлы разбиваются на страницы.\n\n"
+                    + " МБ. Потяните ползунок справа, чтобы быстро перейти к нужному месту.\n\n"
                     + "Черновик хранится на устройстве до сохранения или закрытия без сохранения."
                     + " Отключение истории очищает список недавних файлов.\n\n"
-                    + "Копирование всего текста включает все страницы. Для больших документов"
-                    + " доступны копирование частями и отправка файлом UTF-8."));
+                    + "Кнопка «Скопировать всё» учитывает несохранённые правки. Для больших"
+                    + " документов доступны копирование частями и отправка файлом UTF-8."));
     s.dialog.setOnDismissListener(
         d -> {
           if (book == null) home();

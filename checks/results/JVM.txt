@@ -1,4 +1,10 @@
-JDK 21, Linux x86_64
-Command: bash checks/run.sh
-Max heap: 32 MiB
-100 MiB, pages: 4267. OK: 49 checks
+OK mixed LF/CRLF/CR, emoji, 90 overlapping edits, crossing boundaries, reopen
+OK 1 KiB | first, middle, last | full | 1 verified chunks | edit, recover, save
+OK 100 KiB | first, middle, last | full | 1 verified chunks | edit, recover, save
+OK 500 KiB | first, middle, last | fallback | 5 verified chunks | edit, recover, save
+OK 1024 KiB | first, middle, last | fallback | 9 verified chunks | edit, recover, save
+OK 5120 KiB | first, middle, last | fallback | 44 verified chunks | edit, recover, save
+OK 10240 KiB | first, middle, last | fallback | 88 verified chunks | edit, recover, save
+OK 51200 KiB | first, middle, last | fallback | 437 verified chunks | edit, recover, save
+OK 102400 KiB | first, middle, last | fallback | 874 verified chunks | edit, recover, save
+100 MiB, pages: 4267. OK: 529 checks

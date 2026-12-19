@@ -327,24 +327,9 @@ abstract class Glass extends Activity {
           rect(8, 8, 21, 21, 3);
           stroke(4.7f, 15.5f, 3, 14, 3, 5, 5, 3, 14, 3, 15.5f, 4.7f);
           break;
-        case "select":
-          stroke(3, 8, 3, 4, 4, 3, 8, 3);
-          stroke(16, 3, 20, 3, 21, 4, 21, 8);
-          stroke(3, 16, 3, 20, 4, 21, 8, 21);
-          stroke(16, 21, 20, 21, 21, 20, 21, 16);
-          stroke(8, 10, 8, 8, 16, 8, 16, 10);
-          stroke(12, 8, 12, 16);
-          stroke(10, 16, 14, 16);
-          break;
         case "back":
           stroke(19.5f, 12, 4, 12);
           stroke(11, 5, 4, 12, 11, 19);
-          break;
-        case "next":
-          stroke(9, 5, 16, 12, 9, 19);
-          break;
-        case "prev":
-          stroke(15, 5, 8, 12, 15, 19);
           break;
         case "up":
           stroke(6, 15, 12, 9, 18, 15);

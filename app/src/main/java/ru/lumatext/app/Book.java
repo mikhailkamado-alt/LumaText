@@ -7,13 +7,10 @@ import java.nio.charset.*;
 import java.security.*;
 import java.util.*;
 
-/**
- * Document pages live in an append-only private file. Only a page and a short search tail are kept
- * in RAM.
- */
+/** Disk-backed, append-only document with a sparse index of UTF-16 offsets. */
 final class Book {
-  static final int LIMIT = 100 * 1024 * 1024, PAGE = 24576, CLIP = 360000, MAX_EDIT = 98304;
-  static final String BIG = "Файлы больше 100 МБ не поддерживаются.",
+  static final int LIMIT = 100 * 1024 * 1024, PAGE = 24576, CLIP = 440000, MAX_EDIT = 98304;
+  static final String BIG = "Файлы размером более 100 МБ не поддерживаются.",
       BINARY = "Файл не похож на текстовый. Выберите TXT или другой текстовый документ.";
   static final String[] ENCODINGS = {
     "UTF-8", "windows-1251", "UTF-16LE", "UTF-16BE", "KOI8-R", "ISO-8859-1"
@@ -21,7 +18,7 @@ final class Book {
 
   static final class Part {
     long at;
-    int bytes, raw, length, lines;
+    int bytes, raw, length, lines, base, first;
 
     Part(long a, int b, int c, int l, int n) {
       at = a;
@@ -51,25 +48,185 @@ final class Book {
     return parts.size();
   }
 
-  int start(int page) {
-    int n = 0;
-    for (int i = 0; i < page; i++) n += parts.get(i).length;
-    return n;
+  // Random access uses the normalized offsets seen by Android. The snapshot still
+  // carries the exact line endings, including when a single file mixes LF and CRLF.
+  static final int WINDOW = 16384, SLACK = 2048;
+
+  int start(int i) {
+    return i == size() ? length : parts.get(i).base;
   }
 
-  int first(int page) {
-    int n = 1;
-    for (int i = 0; i < page; i++) n += parts.get(i).lines;
-    return n;
+  int first(int i) {
+    return i == size() ? lines : parts.get(i).first;
   }
 
   int pageOf(int offset) {
-    for (int i = 0; i < size() - 1; i++) {
-      int len = parts.get(i).length;
-      if (offset < len) return i;
-      offset -= len;
+    int lo = 0, hi = size();
+    while (lo + 1 < hi) {
+      int mid = (lo + hi) >>> 1;
+      if (parts.get(mid).base <= offset) lo = mid;
+      else hi = mid;
     }
-    return size() - 1;
+    return lo;
+  }
+
+  private final LinkedHashMap<Part, String> cache =
+      new LinkedHashMap<Part, String>(5, .75f, true) {
+        protected boolean removeEldestEntry(Map.Entry<Part, String> e) {
+          return size() > 4;
+        }
+      };
+
+  private String block(RandomAccessFile f, int i) throws IOException {
+    Part p = parts.get(i);
+    String s = cache.get(p);
+    if (s == null) {
+      s = raw(f, i);
+      cache.put(p, s);
+    }
+    return s;
+  }
+
+  String range(int from, int to) throws IOException {
+    if (from < 0 || from > to || to > length)
+      throw new IOException("Неверное положение в документе.");
+    StringBuilder out = new StringBuilder(to - from);
+    try (RandomAccessFile f = new RandomAccessFile(file, "r")) {
+      for (int i = pageOf(from); i < size() && start(i) < to; i++) {
+        String s = block(f, i);
+        int a = Math.max(0, from - start(i)), z = Math.min(parts.get(i).length, to - start(i));
+        out.append(
+            s, a == 0 ? 0 : offset(s, a), z == parts.get(i).length ? s.length() : offset(s, z));
+      }
+    }
+    return out.toString();
+  }
+
+  static final class Window {
+    final int base, total, line, target;
+    final String raw, text;
+    final boolean partial;
+
+    Window(int base, int total, int line, int target, String raw, boolean partial) {
+      this.base = base;
+      this.total = total;
+      this.line = line;
+      this.target = target;
+      this.raw = raw;
+      text = normal(raw);
+      this.partial = partial;
+    }
+  }
+
+  Window window(int at) throws IOException {
+    return window(at, -1);
+  }
+
+  // Include text beyond each side of the viewport. Prefer a real line boundary.
+  Window window(int at, int visualStart) throws IOException {
+    at = Math.max(0, Math.min(length, at));
+    int a = Math.max(0, Math.min(at - WINDOW / 2, length - WINDOW));
+    int z = Math.min(length, a + WINDOW);
+    int left = Math.max(0, a - SLACK - 1), right = Math.min(length, z + SLACK + 1);
+    String context = range(left, right), text = normal(context);
+    if (a > 0) {
+      int nl = text.lastIndexOf('\n', a - left - 1);
+      if (nl >= 0) a = left + nl + 1;
+      else if (visualStart >= left && visualStart <= a) a = visualStart;
+      else if (Character.isLowSurrogate(text.charAt(a - left))) a--;
+    }
+    if (z < length && text.charAt(z - left - 1) != '\n') {
+      int nl = text.indexOf('\n', z - left);
+      if (nl >= 0) z = left + nl + 1;
+      else if (Character.isLowSurrogate(text.charAt(z - left))) z++;
+    }
+    int i = pageOf(a), line = first(i);
+    if (a > start(i)) {
+      String prefix = normal(range(start(i), a));
+      for (int k = 0; k < prefix.length(); k++) if (prefix.charAt(k) == '\n') line++;
+    }
+    boolean partial =
+        (a > 0 && (a == left || text.charAt(a - left - 1) != '\n'))
+            || (z < length && text.charAt(z - left - 1) != '\n');
+    return new Window(
+        a,
+        length,
+        line,
+        at,
+        context.substring(offset(context, a - left), offset(context, z - left)),
+        partial);
+  }
+
+  // A newer snapshot can be taken while an older one is queued for autosave.
+  // Compute the previous span using the unchanged suffix, on the serialized I/O thread.
+  static final class Snapshot {
+    final int base, suffix;
+    final String raw;
+
+    Snapshot(int base, int total, int visible, String raw) {
+      this.base = base;
+      this.suffix = total - base - visible;
+      this.raw = raw;
+    }
+
+    void apply(Book b) throws IOException {
+      int end = b.length - suffix;
+      if (!b.range(base, end).equals(raw)) b.splice(base, end, raw);
+    }
+  }
+
+  // [from,to) are logical offsets. Only change the index after all bytes are written.
+  void splice(int from, int to, String value) throws IOException {
+    if (from < 0 || from > to || to > length) throw new IOException("Не удалось применить правку.");
+    int i = pageOf(from), j = pageOf(Math.max(from, to - 1));
+    try (RandomAccessFile f = new RandomAccessFile(file, "rw")) {
+      String l = block(f, i), r = block(f, j);
+      String data =
+          l.substring(0, offset(l, from - start(i)))
+              + value
+              + r.substring(offset(r, to - start(j)));
+      int newCount = chars + data.length();
+      for (int k = i; k <= j; k++) newCount -= parts.get(k).raw;
+      if (newCount > LIMIT + MAX_EDIT) throw new IOException(BIG);
+      // Avoid damaged surrogate pairs when an IME sends an incomplete character.
+      if (!UTF_8.newEncoder().canEncode(data))
+        throw new IOException("Не удалось записать незавершённый символ.");
+      ArrayList<Part> replacement = new ArrayList<>();
+      f.seek(f.length());
+      for (int k = 0; k < data.length(); ) {
+        int end = Math.min(data.length(), k + PAGE);
+        if (end < data.length()
+            && (Character.isHighSurrogate(data.charAt(end - 1))
+                || data.charAt(end - 1) == '\r' && data.charAt(end) == '\n')) end--;
+        replacement.add(append(f, data.substring(k, end), null));
+        k = end;
+      }
+      if (data.isEmpty() && i == 0 && j == size() - 1) replacement.add(append(f, "", null));
+      parts.subList(i, j + 1).clear();
+      parts.addAll(i, replacement);
+      count();
+    }
+  }
+
+  // Do not mistake a successfully copied prefix for the entire document.
+  String whole() throws IOException {
+    if (chars > CLIP) return null;
+    String value = clip(0, chars);
+    if (value.length() != chars || !matches(value))
+      throw new IOException("Не удалось собрать весь текст.");
+    return value;
+  }
+
+  boolean matches(CharSequence value) throws IOException {
+    if (value == null || value.length() != chars) return false;
+    int pos = 0;
+    try (RandomAccessFile f = new RandomAccessFile(file, "r")) {
+      for (int i = 0; i < size(); i++) {
+        String r = raw(f, i);
+        for (int k = 0; k < r.length(); k++) if (value.charAt(pos++) != r.charAt(k)) return false;
+      }
+    }
+    return pos == chars;
   }
 
   int lineOffset(int line) throws IOException {
@@ -237,6 +394,8 @@ final class Book {
     chars = length = 0;
     lines = 1;
     for (Part p : parts) {
+      p.base = length;
+      p.first = lines;
       chars += p.raw;
       length += p.length;
       lines += p.lines;
@@ -261,8 +420,8 @@ final class Book {
     }
   }
 
-  static int offset(String raw, int n) {
-    if (raw.indexOf('\r') < 0) return n;
+  static int offset(CharSequence raw, int n) {
+    if (raw instanceof String && ((String) raw).indexOf('\r') < 0) return n;
     int i = 0;
     while (n-- > 0 && i < raw.length()) {
       if (raw.charAt(i++) == '\r' && i < raw.length() && raw.charAt(i) == '\n') i++;

@@ -1,22 +1,40 @@
-OK read-only page 1
+OK read-only, bounded text window, no paging controls
 OK control Скопировать всё
-OK clipboard equals 30129 UTF-16 units
-OK control Следующая страница
-OK navigation to page 2
-OK control Скопировать весь текст
-OK selection across pages
+OK full clipboard start (30129 UTF-16 units)
+OK vertical swipe moves text
+OK scroll across window keeps first visible line
+OK thumb near midpoint
+OK control Скопировать всё
+OK full clipboard middle (30129 UTF-16 units)
+OK thumb at end, last line visible
+OK control Скопировать всё
+OK full clipboard end (30129 UTF-16 units)
+OK native select all
+OK control Скопировать всё
+OK full clipboard select all at end (30129 UTF-16 units)
+OK return to reading
 OK control Редактировать
 OK typing enabled
+OK insert at end
+OK move to middle in edit mode
+OK middle edit
+OK thumb at start
+OK start edit
 OK control Отменить правку
-OK undo
+OK undo first edit
+OK control Отменить правку
+OK undo across windows
+OK first row before distant undo
+OK control Отменить правку
+OK undo outside loaded range
 OK control Повторить правку
-OK redo
+OK redo last edit
+OK control Повторить правку
+OK redo middle edit
+OK control Повторить правку
+OK redo across windows
 OK control Скопировать всё
-OK copy after edit keeps CRLF, beginning and end
+OK full clipboard all three unsaved edits including CRLF and emoji (30146 UTF-16 units)
 OK control Режим чтения
-OK control Предыдущая страница
-OK first page preserved
-OK control Следующая страница
-OK edit preserved
+OK edit at end retained
 All scenarios passed
-

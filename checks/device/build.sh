@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 tools="$ANDROID_HOME/build-tools/35.0.0"
 lib="$ANDROID_HOME/platforms/android-35/android.jar"
-"$tools/aapt2" link -I "$lib" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 1 --version-name 1.0 -o "$tmp/base.apk"
+"$tools/aapt2" link -I "$lib" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 1.1 -o "$tmp/base.apk"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -Xlint:-options -encoding UTF-8 -bootclasspath "$lib:$tools/core-lambda-stubs.jar" -d "$tmp" Smoke.java
 java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --min-api 26 --lib "$lib" --output "$tmp" "$tmp"/ru/lumatext/checks/*.class
 (cd "$tmp"; zip -q base.apk classes.dex)
