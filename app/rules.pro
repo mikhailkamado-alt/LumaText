@@ -1,0 +1,4 @@
+-keep public class ru.lumatext.app.MainActivity { public <init>(); }
+-keep public class ru.lumatext.app.TextProvider { public <init>(); }
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

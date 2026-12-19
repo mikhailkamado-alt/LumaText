@@ -1,0 +1,22 @@
+OK read-only page 1
+OK control Скопировать всё
+OK clipboard equals 80529 UTF-16 units
+OK control Следующая страница
+OK navigation to page 2
+OK control Скопировать весь текст
+OK selection across pages
+OK control Редактировать
+OK typing enabled
+OK control Отменить правку
+OK undo
+OK control Повторить правку
+OK redo
+OK control Скопировать всё
+OK copy after edit keeps CRLF, beginning and end
+OK control Режим чтения
+OK control Предыдущая страница
+OK first page preserved
+OK control Следующая страница
+OK edit preserved
+All scenarios passed
+

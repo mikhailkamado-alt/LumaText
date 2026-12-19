@@ -1,0 +1,4 @@
+JDK 21, Linux x86_64
+Command: bash checks/run.sh
+Max heap: 32 MiB
+100 MiB, pages: 4267. OK: 49 checks
