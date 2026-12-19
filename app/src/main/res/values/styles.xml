@@ -11,4 +11,5 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <color name="black">#030405</color>
 </resources>

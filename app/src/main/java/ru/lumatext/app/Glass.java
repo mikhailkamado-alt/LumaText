@@ -442,18 +442,131 @@ abstract class Glass extends Activity {
   }
 
   static final class Cover extends View {
-    private final Drawable logo;
+    final Paint p = new Paint(1);
+    final Path path = new Path();
+    final Shader aura =
+        new RadialGradient(
+            170,
+            103,
+            159,
+            new int[] {0xff484b51, 0xff1a1c21, 0x0009090a},
+            new float[] {0, .58f, 1},
+            Shader.TileMode.CLAMP);
+    final Shader front =
+        new LinearGradient(
+            110,
+            25,
+            205,
+            158,
+            new int[] {0xff666970, 0xff323338, 0xff1a1b1d, 0xff303135},
+            new float[] {0, .33f, .78f, 1},
+            Shader.TileMode.CLAMP);
+    final Shader edge =
+        new LinearGradient(
+            135,
+            22,
+            177,
+            150,
+            new int[] {0xffffffff, 0x40ffffff, 0x86ffffff},
+            null,
+            Shader.TileMode.CLAMP);
+    final Shader foil =
+        new LinearGradient(
+            155,
+            57,
+            195,
+            112,
+            new int[] {0xffffffff, 0xffe6e7ea, 0xff9fa1a7},
+            null,
+            Shader.TileMode.CLAMP);
+    final Shader under =
+        new LinearGradient(
+            137,
+            19,
+            160,
+            156,
+            new int[] {0xff85888e, 0xff37393d, 0xff131418},
+            null,
+            Shader.TileMode.CLAMP);
+    final Typeface face = Typeface.create("serif", Typeface.NORMAL);
+
     Cover(Context c) {
       super(c);
-      logo = c.getDrawable(R.drawable.mark);
       setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
-    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-      int side = Math.min(w, h);
-      logo.setBounds((w-side)/2, (h-side)/2, (w+side)/2, (h+side)/2);
+
+    void paper(Canvas c, int tilt, int dx, int dy, Shader bg, boolean main) {
+      c.save();
+      c.translate(dx, dy);
+      c.rotate(tilt, 170, 98);
+      p.setStyle(Paint.Style.FILL);
+      p.setShader(null);
+      p.setColor(0x41000000);
+      c.drawRoundRect(121, 33, 224, 164, 14, 14, p);
+      p.setShader(bg);
+      p.setAlpha(255);
+      c.drawRoundRect(119, 28, 221, 158, 13, 13, p);
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeWidth(1.1f);
+      p.setShader(edge);
+      p.setAlpha(main ? 245 : 135);
+      c.drawRoundRect(119, 28, 221, 158, 13, 13, p);
+      p.setShader(null);
+      p.setStyle(Paint.Style.FILL);
+      if (main) {
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(face);
+        p.setTextSize(51);
+        p.setShader(foil);
+        p.setAlpha(255);
+        c.drawText("Aa", 169, 101, p);
+        p.setShader(null);
+        p.setColor(0x9fe5e6ed);
+        c.drawRoundRect(139, 118, 199, 121, 2, 2, p);
+        p.setColor(0x61e5e6ed);
+        c.drawRoundRect(139, 129, 181, 132, 2, 2, p);
+      }
+      c.restore();
     }
-    @Override protected void onDraw(Canvas c) {
-      logo.draw(c);
+
+    protected void onDraw(Canvas c) {
+      float scale = Math.min(getWidth() / 320f, getHeight() / 195f);
+      c.translate(getWidth() / 2f - 170 * scale, getHeight() / 2f - 97 * scale);
+      c.scale(scale, scale);
+      p.setStyle(Paint.Style.FILL);
+      p.setShader(aura);
+      p.setAlpha(255);
+      c.drawRect(-120, -60, 460, 260, p);
+      p.setShader(null);
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeWidth(.7f);
+      c.save();
+      c.rotate(-13, 170, 102);
+      for (int i = 0; i < 4; i++) {
+        p.setColor((38 - i * 7) << 24 | 0xffffff);
+        c.drawOval(26 - i * 28, 62 - i * 14, 314 + i * 28, 142 + i * 14, p);
+      }
+      c.restore();
+      paper(c, -16, -24, 5, under, false);
+      paper(c, 14, 23, 4, under, false);
+      paper(c, -3, 0, -1, front, true);
+      p.setColor(0xfff6f7fa);
+      star(c, 69, 66, 5);
+      star(c, 271, 124, 3.7f);
+      p.setColor(0x99ffffff);
+      star(c, 255, 42, 2.5f);
+      c.drawCircle(45, 133, 1.4f, p);
+      c.drawCircle(289, 80, 1.3f, p);
+    }
+
+    void star(Canvas c, float x, float y, float s) {
+      path.rewind();
+      path.moveTo(x - s, y);
+      path.quadTo(x, y, x, y - s * 1.35f);
+      path.quadTo(x, y, x + s, y);
+      path.quadTo(x, y, x, y + s * 1.35f);
+      path.quadTo(x, y, x - s, y);
+      c.drawPath(path, p);
     }
   }
 }
