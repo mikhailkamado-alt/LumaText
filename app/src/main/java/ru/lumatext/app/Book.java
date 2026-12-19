@@ -202,6 +202,7 @@ final class Book {
         k = end;
       }
       if (data.isEmpty() && i == 0 && j == size() - 1) replacement.add(append(f, "", null));
+      for (int k = i; k <= j; k++) cache.remove(parts.get(k));
       parts.subList(i, j + 1).clear();
       parts.addAll(i, replacement);
       count();
@@ -230,20 +231,21 @@ final class Book {
   }
 
   int lineOffset(int line) throws IOException {
-    int n = line - 1, base = 0;
-    for (int i = 0; i < size(); i++) {
-      Part p = parts.get(i);
-      if (n == 0) return base;
-      if (n <= p.lines) {
-        String s = page(i);
-        int k = 0;
-        while (n-- > 0) k = s.indexOf('\n', k) + 1;
-        return base + k;
-      }
-      n -= p.lines;
-      base += p.length;
+    if (line <= 1) return 0;
+    if (line > lines) return length;
+    int lo = 0, hi = size() - 1;
+    while (lo < hi) {
+      int mid = (lo + hi) >>> 1;
+      Part p = parts.get(mid);
+      if (p.first + p.lines >= line) hi = mid;
+      else lo = mid + 1;
     }
-    return length;
+    Part p = parts.get(lo);
+    int n = line - p.first, k = 0;
+    if (n == 0) return p.base;
+    String text = page(lo);
+    while (n-- > 0) k = text.indexOf('\n', k) + 1;
+    return p.base + k;
   }
 
   interface Progress {
@@ -422,6 +424,7 @@ final class Book {
 
   static int offset(CharSequence raw, int n) {
     if (raw instanceof String && ((String) raw).indexOf('\r') < 0) return n;
+    if (raw instanceof StringBuilder && ((StringBuilder) raw).indexOf("\r") < 0) return n;
     int i = 0;
     while (n-- > 0 && i < raw.length()) {
       if (raw.charAt(i++) == '\r' && i < raw.length() && raw.charAt(i) == '\n') i++;

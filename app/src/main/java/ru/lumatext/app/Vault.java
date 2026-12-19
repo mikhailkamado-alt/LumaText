@@ -137,6 +137,12 @@ final class Vault {
     }
   }
 
+  static class RestoreFailure extends IOException {
+    RestoreFailure(Throwable cause) {
+      super("Хранилище не подтвердило восстановление оригинала. Правки остались в редакторе и черновике. Сохраните копию.", cause);
+    }
+  }
+
   String write(Uri target, File file) throws IOException {
     try (InputStream s = new FileInputStream(file);
         OutputStream out = resolver.openOutputStream(target, "rwt")) {
@@ -173,8 +179,20 @@ final class Vault {
             try (InputStream s = input(target)) {
               restore = !Book.copy(s, null, null).equals(b.hash);
             }
-            if (restore) write(target, old);
-          } catch (Exception ignored) {
+            if (restore) {
+              write(target, old);
+              try (InputStream check = input(target)) {
+                if (!b.hash.equals(Book.copy(check, null, null))) throw new IOException("Rollback");
+              }
+            }
+          } catch (Exception rollback) {
+            // Keep the original in private storage if the provider refuses rollback.
+            File recovery = new File(dir.getParentFile(), "recovery");
+            if (recovery.isDirectory() || recovery.mkdirs()) {
+              File backup = new File(recovery, old.getName());
+              if (old.renameTo(backup)) old = null;
+            }
+            throw new RestoreFailure(rollback);
           }
         throw e;
       }

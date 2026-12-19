@@ -1,7 +1,0 @@
-OK real file 500 KiB opened
-OK thumb near row 4000
-OK last row 7999 on screen
-OK control Скопировать всё
-OK copy fallback dialog, previous clipboard intact
-OK file sharing and chunk options available
-All scenarios passed

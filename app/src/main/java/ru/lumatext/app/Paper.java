@@ -14,7 +14,7 @@ final class Paper extends EditText {
   final MainActivity host;
   private final Paint ink = new Paint(1);
   private final KeyListener typing;
-  private final BackgroundColorSpan mark = new BackgroundColorSpan(0x865b75b4);
+  private final BackgroundColorSpan mark = new BackgroundColorSpan(0x80808080);
   private boolean changing, numbers;
   private int firstLine = 1;
   private int[] breaks;
@@ -36,13 +36,15 @@ final class Paper extends EditText {
     }
   }
 
+  // Layout.BREAK_STRATEGY_SIMPLE is the API-23 equivalent of the newer LineBreaker constant.
+  @android.annotation.SuppressLint("WrongConstant")
   Paper(MainActivity a) {
     super(a);
     host = a;
     setBackground(null);
     setHintTextColor(Glass.MUTED);
-    setTextColor(0xffe6e7ea);
-    setHighlightColor(0x806887c8);
+    setTextColor(0xfff5f5f5);
+    setHighlightColor(0x80a0a0a0);
     setGravity(Gravity.TOP | Gravity.START);
     setInputType(
         InputType.TYPE_CLASS_TEXT
@@ -99,17 +101,32 @@ final class Paper extends EditText {
           public void afterTextChanged(Editable s) {}
         });
     ink.setTextAlign(Paint.Align.RIGHT);
-    ink.setColor(0xff797c84);
+    ink.setColor(0xff707070);
   }
 
+  private boolean styled, styledMono, styledHorizontal;
+  private int styledSize;
+
   void style() {
-    numbers = host.prefs.getBoolean("numbers", false);
-    setTypeface(host.prefs.getBoolean("mono", false) ? Typeface.MONOSPACE : Typeface.DEFAULT);
-    setTextSize(host.prefs.getInt("size", 17));
+    boolean nextNumbers = host.prefs.getBoolean("numbers", false);
+    boolean mono = host.prefs.getBoolean("mono", false);
+    int size = host.clamp(host.prefs.getInt("size", 17), 12, 32);
+    boolean horizontal = !forceWrap && !host.prefs.getBoolean("wrap", true);
+    if (styled && nextNumbers == numbers && mono == styledMono && size == styledSize
+        && horizontal == styledHorizontal) return;
+    styled = true;
+    styledMono = mono;
+    styledSize = size;
+    styledHorizontal = horizontal;
+    numbers = nextNumbers;
+    int anchor = top(), offset = deltaY(), x = getScrollX();
+    setTypeface(mono ? Typeface.MONOSPACE : Typeface.DEFAULT);
+    setTextSize(size);
     ink.setTextSize(getTextSize() * .7f);
     setHorizontallyScrolling(!forceWrap && !host.prefs.getBoolean("wrap", true));
     setHorizontalScrollBarEnabled(!forceWrap && !host.prefs.getBoolean("wrap", true));
     margins();
+    if (getLayout() != null && length() > 0) position(anchor, offset, horizontal ? x : 0);
   }
 
   private void margins() {

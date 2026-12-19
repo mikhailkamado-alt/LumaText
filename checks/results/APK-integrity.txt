@@ -1,0 +1,18 @@
+Archive:  ../../output/LumaText-1.2.apk
+    testing: AndroidManifest.xml      OK
+    testing: res/drawable/$icon_back__0.xml   OK
+    testing: res/drawable/$icon_back__1.xml   OK
+    testing: res/drawable/$mark__0.xml   OK
+    testing: res/drawable/$mark__1.xml   OK
+    testing: res/drawable/icon_back.xml   OK
+    testing: res/drawable/icon_front.xml   OK
+    testing: res/drawable/icon_mono.xml   OK
+    testing: res/drawable/mark.xml    OK
+    testing: res/mipmap-anydpi-v26/ic_launcher.xml   OK
+    testing: res/mipmap-anydpi-v33/ic_launcher.xml   OK
+    testing: resources.arsc           OK
+    testing: classes.dex              OK
+    testing: META-INF/LUMATEXT.SF     OK
+    testing: META-INF/LUMATEXT.RSA    OK
+    testing: META-INF/MANIFEST.MF     OK
+No errors detected in compressed data of ../../output/LumaText-1.2.apk.

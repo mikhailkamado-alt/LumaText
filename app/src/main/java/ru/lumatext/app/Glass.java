@@ -16,12 +16,12 @@ import android.widget.*;
 abstract class Glass extends Activity {
   static final int W = MATCH_PARENT,
       H = WRAP_CONTENT,
-      WHITE = 0xfff6f7fa,
-      SILVER = 0xffb3b5bd,
-      MUTED = 0xff93959e,
-      ROW = 0xff151618,
-      DARK = 0xff0c0d0f,
-      CUT = 0x22ffffff;
+      WHITE = 0xfff5f5f5,
+      SILVER = 0xffa0a0a0,
+      MUTED = 0xff707070,
+      ROW = 0xff141414,
+      DARK = 0xff0d0d0d,
+      CUT = 0x1affffff;
   static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
   static final PathInterpolator CURVE = new PathInterpolator(.18f, .76f, .19f, 1);
   SharedPreferences prefs;
@@ -108,22 +108,28 @@ abstract class Glass extends Activity {
     return g;
   }
 
-  Drawable glass(int radius, boolean light) {
-    GradientDrawable g =
-        new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            light
-                ? new int[] {0xffffffff, 0xffeeeeef, 0xffd5d6da}
-                : new int[] {0xf428292e, 0xe9141518, 0xea1a1b1e});
+  Drawable glass(int radius, boolean primary) {
+    GradientDrawable g = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        primary ? new int[] {0xff272727, 0xff202020, 0xff1a1a1a}
+                : new int[] {0xff191919, 0xff141414, 0xff101010});
     g.setCornerRadius(dp(radius));
-    g.setStroke(Math.max(1, dp(.65f)), light ? 0x99ffffff : 0x30ffffff);
+    g.setStroke(Math.max(1, dp(.65f)), primary ? 0x44ffffff : 0x26ffffff);
+    return g;
+  }
+
+  Drawable surface(int radius) {
+    GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[] {0xff131313, DARK, 0xff0a0a0a});
+    g.setCornerRadius(dp(radius));
+    g.setStroke(Math.max(1, dp(.65f)), 0x22ffffff);
     return g;
   }
 
   void touch(View v, Drawable bg, int radius, boolean light, Runnable action) {
     v.setBackground(
         new RippleDrawable(
-            ColorStateList.valueOf(light ? 0x28000000 : 0x27ffffff), bg, solid(-1, radius, 0)));
+            ColorStateList.valueOf(0x1affffff), bg, solid(-1, radius, 0)));
     v.setFocusable(true);
     v.setOnClickListener(
         view -> {
@@ -134,8 +140,9 @@ abstract class Glass extends Activity {
     v.setOnTouchListener(
         (view, e) -> {
           int a = e.getActionMasked();
-          if (motion() && (a == 0 || a == 1 || a == 3)) {
-            float k = a == 0 ? (view.getWidth() > dp(95) ? .976f : .91f) : 1;
+          if (a == 0 || a == 1 || a == 3) {
+            if (!motion()) { view.animate().cancel(); view.setScaleX(1); view.setScaleY(1); return false; }
+            float k = a == 0 ? .97f : 1f;
             view.animate()
                 .scaleX(k)
                 .scaleY(k)
@@ -154,7 +161,7 @@ abstract class Glass extends Activity {
   View circle(String key, String hint, boolean bg, Runnable onClick) {
     View v = icon(key, 22, WHITE);
     v.setContentDescription(hint);
-    touch(v, bg ? glass(30, false) : null, 30, false, onClick);
+    touch(v, glass(30, false), 30, false, onClick);
     return v;
   }
 
@@ -162,7 +169,7 @@ abstract class Glass extends Activity {
     LinearLayout l = row();
     l.setGravity(Gravity.CENTER);
     l.setContentDescription(title);
-    int color = light ? DARK : WHITE;
+    int color = WHITE;
     if (key != null) {
       add(l, icon(key, 21, color), 24, 24);
       gap(l, 8);
@@ -193,7 +200,7 @@ abstract class Glass extends Activity {
       scroll.setVerticalScrollBarEnabled(false);
       scroll.addView(list, new FrameLayout.LayoutParams(W, H));
       list.setPadding(dp(13), dp(10), dp(13), dp(22));
-      list.setBackground(glass(27, false));
+      list.setBackground(surface(27));
       FrameLayout box = new FrameLayout(Glass.this);
       box.setPadding(dp(10), dp(12), dp(10), dp(10));
       box.addView(scroll, new FrameLayout.LayoutParams(W, H));
@@ -435,131 +442,18 @@ abstract class Glass extends Activity {
   }
 
   static final class Cover extends View {
-    final Paint p = new Paint(1);
-    final Path path = new Path();
-    final Shader aura =
-        new RadialGradient(
-            170,
-            103,
-            159,
-            new int[] {0xff484b51, 0xff1a1c21, 0x0009090a},
-            new float[] {0, .58f, 1},
-            Shader.TileMode.CLAMP);
-    final Shader front =
-        new LinearGradient(
-            110,
-            25,
-            205,
-            158,
-            new int[] {0xff666970, 0xff323338, 0xff1a1b1d, 0xff303135},
-            new float[] {0, .33f, .78f, 1},
-            Shader.TileMode.CLAMP);
-    final Shader edge =
-        new LinearGradient(
-            135,
-            22,
-            177,
-            150,
-            new int[] {0xffffffff, 0x40ffffff, 0x86ffffff},
-            null,
-            Shader.TileMode.CLAMP);
-    final Shader foil =
-        new LinearGradient(
-            155,
-            57,
-            195,
-            112,
-            new int[] {0xffffffff, 0xffe6e7ea, 0xff9fa1a7},
-            null,
-            Shader.TileMode.CLAMP);
-    final Shader under =
-        new LinearGradient(
-            137,
-            19,
-            160,
-            156,
-            new int[] {0xff85888e, 0xff37393d, 0xff131418},
-            null,
-            Shader.TileMode.CLAMP);
-    final Typeface face = Typeface.create("serif", Typeface.NORMAL);
-
+    private final Drawable logo;
     Cover(Context c) {
       super(c);
+      logo = c.getDrawable(R.drawable.mark);
       setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
-
-    void paper(Canvas c, int tilt, int dx, int dy, Shader bg, boolean main) {
-      c.save();
-      c.translate(dx, dy);
-      c.rotate(tilt, 170, 98);
-      p.setStyle(Paint.Style.FILL);
-      p.setShader(null);
-      p.setColor(0x41000000);
-      c.drawRoundRect(121, 33, 224, 164, 14, 14, p);
-      p.setShader(bg);
-      p.setAlpha(255);
-      c.drawRoundRect(119, 28, 221, 158, 13, 13, p);
-      p.setStyle(Paint.Style.STROKE);
-      p.setStrokeWidth(1.1f);
-      p.setShader(edge);
-      p.setAlpha(main ? 245 : 135);
-      c.drawRoundRect(119, 28, 221, 158, 13, 13, p);
-      p.setShader(null);
-      p.setStyle(Paint.Style.FILL);
-      if (main) {
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTypeface(face);
-        p.setTextSize(51);
-        p.setShader(foil);
-        p.setAlpha(255);
-        c.drawText("Aa", 169, 101, p);
-        p.setShader(null);
-        p.setColor(0x9fe5e6ed);
-        c.drawRoundRect(139, 118, 199, 121, 2, 2, p);
-        p.setColor(0x61e5e6ed);
-        c.drawRoundRect(139, 129, 181, 132, 2, 2, p);
-      }
-      c.restore();
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+      int side = Math.min(w, h);
+      logo.setBounds((w-side)/2, (h-side)/2, (w+side)/2, (h+side)/2);
     }
-
-    protected void onDraw(Canvas c) {
-      float scale = Math.min(getWidth() / 320f, getHeight() / 195f);
-      c.translate(getWidth() / 2f - 170 * scale, getHeight() / 2f - 97 * scale);
-      c.scale(scale, scale);
-      p.setStyle(Paint.Style.FILL);
-      p.setShader(aura);
-      p.setAlpha(255);
-      c.drawRect(-120, -60, 460, 260, p);
-      p.setShader(null);
-      p.setStyle(Paint.Style.STROKE);
-      p.setStrokeWidth(.7f);
-      c.save();
-      c.rotate(-13, 170, 102);
-      for (int i = 0; i < 4; i++) {
-        p.setColor((38 - i * 7) << 24 | 0xffffff);
-        c.drawOval(26 - i * 28, 62 - i * 14, 314 + i * 28, 142 + i * 14, p);
-      }
-      c.restore();
-      paper(c, -16, -24, 5, under, false);
-      paper(c, 14, 23, 4, under, false);
-      paper(c, -3, 0, -1, front, true);
-      p.setColor(0xfff6f7fa);
-      star(c, 69, 66, 5);
-      star(c, 271, 124, 3.7f);
-      p.setColor(0x99ffffff);
-      star(c, 255, 42, 2.5f);
-      c.drawCircle(45, 133, 1.4f, p);
-      c.drawCircle(289, 80, 1.3f, p);
-    }
-
-    void star(Canvas c, float x, float y, float s) {
-      path.rewind();
-      path.moveTo(x - s, y);
-      path.quadTo(x, y, x, y - s * 1.35f);
-      path.quadTo(x, y, x + s, y);
-      path.quadTo(x, y, x, y + s * 1.35f);
-      path.quadTo(x, y, x - s, y);
-      c.drawPath(path, p);
+    @Override protected void onDraw(Canvas c) {
+      logo.draw(c);
     }
   }
 }

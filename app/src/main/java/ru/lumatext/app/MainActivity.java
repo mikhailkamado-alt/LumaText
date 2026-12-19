@@ -78,7 +78,7 @@ public final class MainActivity extends Glass {
     cover.setBackgroundColor(0x94000000);
     LinearLayout box = col();
     box.setGravity(Gravity.CENTER);
-    box.setBackground(glass(27, false));
+    box.setBackground(surface(27));
     pad(box, 26, 22);
     add(box, new ProgressBar(this), 34, 34);
     gap(box, 14);
@@ -253,7 +253,10 @@ public final class MainActivity extends Glass {
                   done.accept(value);
                   afterWork();
                 });
-          } catch (Exception e) {
+          } catch (Exception | OutOfMemoryError problem) {
+            Exception e = problem instanceof OutOfMemoryError
+                ? new IOException("Недостаточно памяти для операции. Закройте другие приложения или выберите меньший файл.")
+                : (Exception) problem;
             ui.post(
                 () -> {
                   if (isDestroyed()) return;
@@ -287,7 +290,7 @@ public final class MainActivity extends Glass {
         s.note(
             "В исходной кодировке нет некоторых символов. Сохраните копию в UTF-8, чтобы не"
                 + " потерять их.");
-      else if (e instanceof Vault.Conflict || Book.BIG.equals(e.getMessage()))
+      else if (e instanceof Vault.Conflict || e instanceof Vault.RestoreFailure || Book.BIG.equals(e.getMessage()))
         s.note(e.getMessage());
       else
         s.note(
@@ -373,7 +376,7 @@ public final class MainActivity extends Glass {
     add(header, circle("settings", "Настройки", true, this::settings), 44, 44);
     gap(l, 13);
     LinearLayout hero = add(l, col());
-    hero.setBackground(glass(30, false));
+    hero.setBackground(surface(30));
     hero.setClipToOutline(true);
     int height = clamp(getResources().getConfiguration().screenHeightDp / 4, 144, 210);
     add(hero, new Cover(this), W, height);
@@ -489,7 +492,7 @@ public final class MainActivity extends Glass {
     worker.execute(
         () -> {
           try {
-            getContentResolver().releasePersistableUriPermission(u, 3);
+            getContentResolver().releasePersistableUriPermission(u, FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_WRITE_URI_PERMISSION);
           } catch (RuntimeException ignored) {
           }
         });
@@ -549,10 +552,10 @@ public final class MainActivity extends Glass {
     worker.execute(
         () -> {
           try {
-            getContentResolver().takePersistableUriPermission(u, 3);
+            getContentResolver().takePersistableUriPermission(u, FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_WRITE_URI_PERMISSION);
           } catch (RuntimeException e) {
             try {
-              getContentResolver().takePersistableUriPermission(u, 1);
+              getContentResolver().takePersistableUriPermission(u, FLAG_GRANT_READ_URI_PERMISSION);
             } catch (RuntimeException ignored) {
             }
           }
@@ -717,9 +720,13 @@ public final class MainActivity extends Glass {
   }
 
   void commit(Uri target, boolean same, boolean utf) {
+    Vault.Doc state = new Vault.Doc(book, title, uri, 0, paper.absoluteTop());
     job(
         "Сохранение",
-        () -> vault.save(book, target, same, utf),
+        () -> {
+          if (dirty) vault.checkpoint(state);
+          return vault.save(book, target, same, utf);
+        },
         saved -> {
           uri = target;
           title = saved;
@@ -790,7 +797,7 @@ public final class MainActivity extends Glass {
         44);
     strip = add(editView, row(), W, 78);
     strip.setPadding(dp(13), dp(10), dp(13), dp(14));
-    strip.setBackground(solid(0xff0a0a0c, 24, 0x18ffffff));
+    strip.setBackground(surface(24));
     screen(editView);
     bar();
     refresh();
@@ -900,7 +907,7 @@ public final class MainActivity extends Glass {
     e.setTextColor(WHITE);
     e.setHintTextColor(MUTED);
     e.setHint(hint);
-    e.setBackground(solid(0xff101114, 15, CUT));
+    e.setBackground(solid(0xff141414, 15, CUT));
     pad(e, 13, 0);
     e.setSaveEnabled(false);
     e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(2048)});
@@ -1079,7 +1086,7 @@ public final class MainActivity extends Glass {
   private final ExecutorService clips = Executors.newSingleThreadExecutor();
 
   // Clipboard services on some devices may block. Do not hold the main thread.
-  boolean plain(String value, Book full) throws IOException {
+  boolean plain(String value) throws IOException {
     Future<CharSequence> result =
         clips.submit(
             () -> {
@@ -1097,7 +1104,7 @@ public final class MainActivity extends Glass {
       return false;
     }
     // Only the document worker can read the index, even after a clipboard timeout.
-    return TextUtils.equals(value, returned) && (full == null || full.matches(returned));
+    return TextUtils.equals(value, returned);
   }
 
   void copyWhole() {
@@ -1109,7 +1116,7 @@ public final class MainActivity extends Glass {
           if (book.chars == 0) return 0;
           String value = book.whole();
           if (value == null) return -1;
-          return plain(value, book) ? value.codePointCount(0, value.length()) : -2;
+          return plain(value) ? value.codePointCount(0, value.length()) : -2;
         },
         result -> {
           if (result == 0) {
@@ -1172,7 +1179,7 @@ public final class MainActivity extends Glass {
         "Копирование",
         () -> {
           String value = book.clip(start, chunk);
-          return !value.isEmpty() && plain(value, null) ? value.length() : 0;
+          return !value.isEmpty() && plain(value) ? value.length() : 0;
         },
         copied -> {
           if (copied == 0) {
@@ -1387,11 +1394,11 @@ public final class MainActivity extends Glass {
     line(s.list);
     s.item(
         "info",
-        "LumaText 1.1",
+        "LumaText 1.2",
         "О приложении и хранении данных",
         () ->
             notice(
-                "LumaText 1.1",
+                "LumaText 1.2",
                 "Редактор работает без доступа к интернету. Открывайте текстовые документы до 100"
                     + " МБ. Потяните ползунок справа, чтобы быстро перейти к нужному месту.\n\n"
                     + "Черновик хранится на устройстве до сохранения или закрытия без сохранения."

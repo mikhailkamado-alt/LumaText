@@ -1,0 +1,125 @@
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/AndroidManifest.xml:2: Warning: The attribute android:allowBackup is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute android:dataExtractionRules specifying an @xml resource which configures cloud backups and device transfers on Android 12 and higher. [DataExtractionRules]
+    <application android:label="LumaText" android:allowBackup="false" android:theme="@style/App"
+                                                               ~~~~~
+
+   Explanation for issues of type "DataExtractionRules":
+   Before Android 12, the attributes android:allowBackup and
+   android:fullBackupContent were used to configure all forms of backup,
+   including cloud backups, device-to-device transfers and adb backup.
+
+   In Android 12 and higher, these attributes have been deprecated and will
+   only apply to cloud backups. You should instead use the attribute
+   android:dataExtractionRules, specifying an @xml resource that configures
+   which files to back up, for cloud backups and for device-to-device
+   transfers, separately. If your minSdkVersion supports older versions,
+   you'll still want to specify an android:fullBackupContent resource if the
+   default behavior is not right for your app.
+
+   https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   https://goo.gle/DataExtractionRules
+
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/res/mipmap-anydpi-v26: Warning: This folder configuration (v26) is unnecessary; minSdkVersion is 26. Merge all the resources in this folder into mipmap-anydpi. [ObsoleteSdkInt]
+
+   Explanation for issues of type "ObsoleteSdkInt":
+   This check flags version checks that are not necessary, because the
+   minSdkVersion (or surrounding known API level) is already at least as high
+   as the version checked for.
+
+   Similarly, it also looks for resources in -vNN folders, such as values-v14
+   where the version qualifier is less than or equal to the minSdkVersion,
+   where the contents should be merged into the best folder.
+
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml:1: Warning: The application adaptive icon is missing a monochrome tag [MonochromeLauncherIcon]
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+^
+
+   Explanation for issues of type "MonochromeLauncherIcon":
+   If android:roundIcon and android:icon are both in your manifest, you must
+   either remove the reference to android:roundIcon if it is not needed; or,
+   supply the monochrome icon in the drawable defined by the android:roundIcon
+   and android:icon attribute.
+
+   For example, if android:roundIcon and android:icon are both in the
+   manifest, a launcher might choose to use android:roundIcon over
+   android:icon to display the adaptive app icon. Therefore, your themed
+   application iconwill not show if your monochrome attribute is not also
+   specified in android:roundIcon.
+
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/Glass.java:292: Warning: Custom view Icon is missing constructor used by tools: (Context) or (Context,AttributeSet) or (Context,AttributeSet,int) [ViewConstructor]
+  static final class Icon extends View {
+                     ~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/Paper.java:13: Warning: Custom view Paper is missing constructor used by tools: (Context) or (Context,AttributeSet) or (Context,AttributeSet,int) [ViewConstructor]
+final class Paper extends EditText {
+            ~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/ScrollPane.java:9: Warning: Custom view ScrollPane is missing constructor used by tools: (Context) or (Context,AttributeSet) or (Context,AttributeSet,int) [ViewConstructor]
+final class ScrollPane extends FrameLayout {
+            ~~~~~~~~~~
+
+   Explanation for issues of type "ViewConstructor":
+   Some layout tools (such as the Android layout editor) need to find a
+   constructor with one of the following signatures:
+   * View(Context context)
+   * View(Context context, AttributeSet attrs)
+   * View(Context context, AttributeSet attrs, int defStyle)
+
+   If your custom view needs to perform initialization which does not apply
+   when used in a layout editor, you can surround the given code with a check
+   to see if View#isInEditMode() is false, since that method will return false
+   at runtime but true within a user interface editor.
+
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/Glass.java:141: Warning: onTouch lambda should call View#performClick when a click is detected [ClickableViewAccessibility]
+        (view, e) -> {
+        ^
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/Paper.java:372: Warning: Custom view Paper overrides onTouchEvent but not performClick [ClickableViewAccessibility]
+  public boolean onTouchEvent(MotionEvent e) {
+                 ~~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/ScrollPane.java:328: Warning: Custom view ScrollPane overrides onTouchEvent but not performClick [ClickableViewAccessibility]
+  public boolean onTouchEvent(MotionEvent e) {
+                 ~~~~~~~~~~~~
+
+   Explanation for issues of type "ClickableViewAccessibility":
+   If a View that overrides onTouchEvent or uses an OnTouchListener does not
+   also implement performClick and call it when clicks are detected, the View
+   may not handle accessibility actions properly. Logic handling the click
+   actions should ideally be placed in View#performClick as some accessibility
+   services invoke performClick when a click action should occur.
+
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:231: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+    progress.setText(label + "…");
+                     ~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:592: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+                          if (busy && !cancelled) progress.setText("Прочитано " + bytes(n));
+                                                                   ~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:841: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+    name.setText((dirty ? "•  " : "") + title);
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:953: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+          matchStatus.setText(result.index + "/" + result.count);
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:1200: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+            partLabel.setText("Скопировано " + (int) (100L * copyAt / book.chars) + " %");
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:1384: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+            value.setText((12 + i) + " sp");
+                          ~~~~~~~~~~~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:1384: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+            value.setText((12 + i) + " sp");
+                           ~~~~~~
+/workspace/scratch/92146b7e7fec/text/LumaText/app/src/main/java/ru/lumatext/app/MainActivity.java:1384: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+            value.setText((12 + i) + " sp");
+                                     ~~~~~
+
+   Explanation for issues of type "SetTextI18n":
+   When calling TextView#setText
+   * Never call Number#toString() to format numbers; it will not handle
+   fraction separators and locale-specific digits properly. Consider using
+   String#format with proper format specifications (%d or %f) instead.
+   * Do not pass a string literal (e.g. "Hello") to display text. Hardcoded
+   text can not be properly translated to other languages. Consider using
+   Android resource strings instead.
+   * Do not build messages by concatenating text chunks. Such messages can not
+   be properly translated.
+
+   https://developer.android.com/guide/topics/resources/localization.html
+
+0 errors, 17 warnings

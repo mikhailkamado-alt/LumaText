@@ -161,7 +161,10 @@ final class ScrollPane extends FrameLayout {
                     return;
                   host.showWindow(next, anchor, dy, !jump);
                 });
-          } catch (Exception error) {
+          } catch (Exception | OutOfMemoryError problem) {
+            Exception error = problem instanceof OutOfMemoryError
+                ? new java.io.IOException("Недостаточно памяти для чтения текста.")
+                : (Exception) problem;
             host.ui.post(
                 () -> {
                   if (!live() || generation != ticket) return;
@@ -210,14 +213,14 @@ final class ScrollPane extends FrameLayout {
     float width = host.dp(dragging ? 7 : 3.5f),
         y = inset() + track() * ratio(),
         x = getWidth() - host.dp(4);
-    paint.setColor(0xffe6e9f1);
+    paint.setColor(0xfff5f5f5);
     paint.setAlpha(Math.round((dragging ? 235 : 155) * alpha));
     rect.set(x - width, y, x, y + thumb());
     c.drawRoundRect(rect, width, width, paint);
     if (!dragging) return;
     float mid = y + thumb() / 2, right = x - host.dp(20), half = host.dp(16);
     rect.set(right - host.dp(61), mid - half, right, mid + half);
-    paint.setColor(0xf12a2c31);
+    paint.setColor(0xf1202020);
     c.drawRoundRect(rect, half, half, paint);
     paint.setColor(Color.WHITE);
     paint.setTextAlign(Paint.Align.CENTER);

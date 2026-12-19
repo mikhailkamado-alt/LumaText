@@ -218,9 +218,29 @@ public final class BookChecks {
         "OK mixed LF/CRLF/CR, emoji, 90 overlapping edits, crossing boundaries, reopen");
   }
 
+  static void lineIndex() throws Exception {
+    StringBuilder source = new StringBuilder();
+    for (int i = 0; i < 25000; i++) {
+      source.append("строка ").append(i).append(i % 3 == 0 ? "\r\n" : i % 3 == 1 ? "\r" : "\n");
+    }
+    source.append("tail");
+    Book b = doc(source.toString(), "UTF-8");
+    try {
+      String normalized = Book.normal(source.toString());
+      int at = 0;
+      for (int line = 1; line <= b.lines; line++) {
+        if (line % 27 == 0 || line == 1 || line == b.lines) expect(b.lineOffset(line) == at);
+        at = normalized.indexOf('\n', at) + 1;
+      }
+      expect(b.lineOffset(b.lines + 1) == b.length);
+    } finally { b.delete(); }
+    System.out.println("OK binary line index on 25,001 lines with mixed endings");
+  }
+
   public static void main(String[] args) throws Exception {
     dir = new File(args[0]);
     File out = new File(dir, "out");
+    lineIndex();
     rebasing();
     sizes();
     for (String enc : new String[] {"UTF-8", "UTF-16LE", "UTF-16BE", "windows-1251"}) {

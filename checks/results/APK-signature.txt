@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=LumaText Test, O=Luma
+Signer #1 certificate SHA-256 digest: 14af6ffc3ded63360f5b775193cd92c127f333316965e6df1ce4805c4cd20316
+Signer #1 certificate SHA-1 digest: f43e04167e67d4f8c2ba93202e6627d8c0c5d44c
+Signer #1 certificate MD5 digest: 0820d583984c98fccd44c273107f567c
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: 5652f2844cd237ec34184a1f8b738e5ae0e3450f9578999a50bcf0d2a1c25f5a
+Signer #1 public key SHA-1 digest: 33e3a9d4c8097b3769e3cb035d124125b261321e
+Signer #1 public key MD5 digest: 3fcabfbbde8758d893d9fabda546b40b
