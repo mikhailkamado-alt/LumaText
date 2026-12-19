@@ -1,0 +1,13 @@
+Verifying alignment of ../../out/LumaText-1.2.2.apk (4)...
+      49 AndroidManifest.xml (OK - compressed)
+    1469 res/drawable/icon_mono.xml (OK - compressed)
+    1986 res/drawable/mark.xml (OK - compressed)
+    2612 res/drawable-xxxhdpi-v4/mark_photo.webp (OK)
+    7921 res/mipmap-anydpi-v26/ic_launcher.xml (OK - compressed)
+    8207 res/mipmap-anydpi-v33/ic_launcher.xml (OK - compressed)
+    8500 resources.arsc (OK)
+   10428 classes.dex (OK)
+  110442 META-INF/LUMATEXT.SF (OK - compressed)
+  111049 META-INF/LUMATEXT.RSA (OK - compressed)
+  112552 META-INF/MANIFEST.MF (OK - compressed)
+Verification succesful
