@@ -1,57 +1,57 @@
+<p align="center"><img src="docs/assets/icon.webp" width="112" alt="Иконка LumaText"></p>
 <h1 align="center">LumaText</h1>
-<p align="center">Lightweight plain-text editor · Luma Glass · Android</p>
-<p align="center"><a href="https://github.com/mikhailkamado-alt/LumaText/releases/tag/v1.2.3">Download APK · v1.2.3</a> · <a href="https://github.com/mikhailkamado-alt/LumaText/releases">All releases</a></p>
+<p align="center">Лёгкий текстовый редактор · Luma Glass · Android</p>
+<p align="center"><a href="https://github.com/mikhailkamado-alt/LumaText/releases/tag/v1.2.3">Скачать APK · v1.2.3</a> · <a href="https://github.com/mikhailkamado-alt/LumaText/releases">Все версии</a></p>
 
-<p align="center"><a href="docs/images/LumaText.jpg"><img src="docs/images/LumaText.jpg" width="420" alt="LumaText — file picker and recent documents"></a></p>
+<p align="center"><a href="docs/images/LumaText.jpg"><img src="docs/images/LumaText.jpg" width="420" alt="Главный экран LumaText"></a></p>
 
-## Features
+## Возможности
 
-- Open and edit text files
-- Copy entire documents
-- Save text files
+- Чтение и редактирование текстовых файлов
+- Копирование всего документа
+- Сохранение файлов
 
 <details>
-<summary>Archived screenshots · v1.1</summary>
+<summary>Архивные скриншоты · v1.1</summary>
 
-Archived screenshots in Russian. The current interface may differ.
+Архивные скриншоты in Russian. The current interface may differ.
 
 <p align="center">
-  <a href="docs/images/screens/text11-editor.webp"><img src="docs/images/screens/text11-editor.webp" width="240" alt="LumaText editor"></a>
-  <a href="docs/images/screens/text11-search.webp"><img src="docs/images/screens/text11-search.webp" width="240" alt="LumaText search"></a>
+  <a href="docs/images/screens/text11-editor.webp"><img src="docs/images/screens/text11-editor.webp" width="240" alt="Редактор в LumaText"></a>
+  <a href="docs/images/screens/text11-search.webp"><img src="docs/images/screens/text11-search.webp" width="240" alt="Поиск в LumaText"></a>
 </p>
 
 </details>
 
-## Design
+## Оформление
 
-AMOLED black, minimal controls and the Luma Glass visual style.
+Чёрный AMOLED-фон, минималистичный интерфейс и фирменный стиль Luma Glass.
 
-## Installation
+## Установка
 
-Download the APK from Releases and open it on your Android device. Only allow installation from a trusted source. Check the [SHA-256 hashes](SHA256SUMS), [signing certificates](SIGNING.md) and [update compatibility](COMPATIBILITY.md) before installing.
+Скачайте APK из раздела релизов и откройте его на Android. Разрешайте установку только из доверенных источников.
 
-## Build from source
+В ранних версиях использовались разные сертификаты подписи. При переходе между группами подписей может потребоваться удаление старой версии. Перед этим сохраните данные.
 
-Open the project in Android Studio with the appropriate Android SDK and JDK, or run `./gradlew assembleDebug` from the project root.
-
-See [original project documentation](docs/README-original.md).
-
-## Version history
-
-Historical source snapshots are available through Git tags. See [Releases](https://github.com/mikhailkamado-alt/LumaText/releases) for archived APKs.
-
-## Luma collection
-
-- [LumaQR](https://github.com/mikhailkamado-alt/LumaQR)
-- [LumaText](https://github.com/mikhailkamado-alt/LumaText)
-- [LumaDeadlines](https://github.com/mikhailkamado-alt/LumaDeadlines)
-- [Luma2FA](https://github.com/mikhailkamado-alt/Luma2FA)
-
-
-## Проверка APK и совместимость
+Подписи архивных APK проверены с помощью `apksigner`. Суммы SHA-256 в GitHub Releases совпадают с локальными копиями. Работа на устройствах отдельно не проверялась.
 
 - [Контрольные суммы SHA-256](SHA256SUMS)
 - [Цифровые подписи APK](SIGNING.md)
 - [Совместимость обновлений](COMPATIBILITY.md)
 
-**Важно:** в истории приложения менялись сертификаты подписи. Перед обновлением ознакомьтесь с условиями совместимости.
+## Сборка из исходного кода
+
+Откройте проект в Android Studio с подходящими Android SDK и JDK. Для отладочной сборки выполните `./gradlew assembleDebug` в корне проекта.
+
+[Исходная документация проекта](docs/README-original.md)
+
+## История версий
+
+Исходники исторических версий доступны по тегам Git, а APK — в [разделе релизов](https://github.com/mikhailkamado-alt/LumaText/releases).
+
+## Коллекция Luma
+
+- [LumaQR](https://github.com/mikhailkamado-alt/LumaQR)
+- [LumaText](https://github.com/mikhailkamado-alt/LumaText)
+- [LumaDeadlines](https://github.com/mikhailkamado-alt/LumaDeadlines)
+- [Luma2FA](https://github.com/mikhailkamado-alt/Luma2FA)
